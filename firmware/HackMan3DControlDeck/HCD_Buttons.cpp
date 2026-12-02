@@ -26,7 +26,7 @@ void applyKeyChange(uint8_t index, bool pressed) {
   } else if (pressedKeyCount > 0) {
     --pressedKeyCount;
   }
-  HcdLeds::setAnyKeyPressed(pressedKeyCount > 0);
+  HcdLeds::setKeyPressed(index, pressed);
   HcdProtocol::sendKeyEvent(index + 1, pressed);
 }
 
@@ -43,8 +43,8 @@ void begin() {
     if (pressed) {
       ++pressedKeyCount;
     }
+    HcdLeds::setKeyPressed(index, pressed);
   }
-  HcdLeds::setAnyKeyPressed(pressedKeyCount > 0);
 }
 
 void update() {

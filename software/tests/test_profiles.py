@@ -1,5 +1,26 @@
-from hackman_control_deck.models import Action, Profile, matching_chord
+from hackman_control_deck.models import Action, Profile, RgbSettings, matching_chord
 from hackman_control_deck.profile_store import ProfileStore
+
+
+def test_rgb_settings_round_trip(tmp_path) -> None:
+    store = ProfileStore(tmp_path)
+    profile = Profile(name="RGB")
+    profile.rgb = RgbSettings(
+        night_enabled=True,
+        night_color="#FF087F",
+        day_enabled=False,
+        day_color="#FF087F",
+        led_count=4,
+        key_press_colors={"1": "#00FF00", "2": "#0000FF"},
+    )
+    store.save(profile)
+
+    loaded = store.load("RGB")
+    assert loaded.rgb.night_enabled is True
+    assert loaded.rgb.night_color == "#FF087F"
+    assert loaded.rgb.led_count == 4
+    assert loaded.rgb.press_color_for("1") == "#00FF00"
+    assert loaded.rgb.press_color_for("3") == "#0000FF"
 
 
 def test_profile_round_trip(tmp_path) -> None:
@@ -74,6 +95,27 @@ def test_profile_can_reset_all_nine_keys() -> None:
     assert all(action.type == "none" for action in profile.keys.values())
     assert profile.keys["1"].label == "Key 1"
     assert profile.keys["9"].label == "Key 9"
+
+
+def test_reset_controls_clears_rgb_press_colors() -> None:
+    profile = Profile(name="Lights")
+    profile.rgb.set_press_color("1", "#112233")
+    profile.rgb.set_press_color("5", "#445566")
+    profile.rgb.night_enabled = True
+    profile.rgb.night_color = "#112233"
+    profile.rgb.day_enabled = True
+    profile.rgb.day_color = "#ABCDEF"
+
+    profile.reset_controls(tuple(str(index) for index in range(1, 10)))
+
+    assert profile.rgb.key_press_colors == {}
+    assert profile.rgb.press_color_for("1") == "#0000FF"
+    assert profile.rgb.press_color_for("5") == "#0000FF"
+    assert profile.rgb.night_enabled is False
+    assert profile.rgb.day_enabled is True
+    assert profile.rgb.night_color == "#FF087F"
+    assert profile.rgb.day_color == "#FF087F"
+    assert profile.rgb.led_count == 9
 
 
 def test_profile_supports_hcd_plus_controls() -> None:

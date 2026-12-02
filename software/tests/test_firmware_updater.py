@@ -60,7 +60,7 @@ def test_bundled_hcd_base_firmware_is_valid_intel_hex() -> None:
 
     content = firmware.read_text(encoding="ascii")
     assert BUNDLED_MODEL_IDENTIFIER == "HCD-BASE"
-    assert BUNDLED_FIRMWARE_VERSION == "1.7.1"
+    assert BUNDLED_FIRMWARE_VERSION == "1.6.8"
     assert content.startswith(":")
     assert ":00000001FF" in content
 

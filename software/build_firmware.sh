@@ -90,7 +90,7 @@ build_c3_test_firmware() {
   echo "Firmware ready: $packaged_bin"
 }
 
-build_firmware "HackMan3DControlDeck" "HCD-BASE" "1.7.1" "HackMan3D Control Deck"
+build_firmware "HackMan3DControlDeck" "HCD-BASE" "1.6.8" "HackMan3D Control Deck"
 build_firmware "HackMan3DControlDeckPlus" "HCD-PLUS" "1.1.2" "HackMan3D Control Deck Plus"
 build_c3_test_firmware
 build_pro_firmware

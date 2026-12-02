@@ -6,6 +6,90 @@ from typing import Any
 
 ACTION_TYPES = ("none", "shortcut", "system", "text", "open_url", "launch")
 
+DEFAULT_RGB_NIGHT_COLOR = "#FF087F"
+DEFAULT_RGB_DAY_COLOR = "#FF087F"
+DEFAULT_RGB_PRESS_COLOR = "#0000FF"
+DEFAULT_RGB_LED_COUNT = 9
+
+
+def _normalize_hex_color(value: object, fallback: str) -> str:
+    text = str(value or "").strip()
+    if text.startswith("#"):
+        text = text[1:]
+    if len(text) != 6:
+        return fallback.upper()
+    try:
+        int(text, 16)
+    except ValueError:
+        return fallback.upper()
+    return f"#{text.upper()}"
+
+
+@dataclass(slots=True)
+class RgbSettings:
+    night_enabled: bool = False
+    night_color: str = DEFAULT_RGB_NIGHT_COLOR
+    day_enabled: bool = True
+    day_color: str = DEFAULT_RGB_DAY_COLOR
+    led_count: int = DEFAULT_RGB_LED_COUNT
+    key_press_colors: dict[str, str] = field(default_factory=dict)
+
+    def press_color_for(self, key_id: str) -> str:
+        return _normalize_hex_color(
+            self.key_press_colors.get(str(key_id), DEFAULT_RGB_PRESS_COLOR),
+            DEFAULT_RGB_PRESS_COLOR,
+        )
+
+    def set_press_color(self, key_id: str, color: str) -> None:
+        self.key_press_colors[str(key_id)] = _normalize_hex_color(
+            color, DEFAULT_RGB_PRESS_COLOR
+        )
+
+    def reset_press_colors(self) -> None:
+        self.key_press_colors.clear()
+
+    def reset_mode_colors(self) -> None:
+        self.night_enabled = False
+        self.day_enabled = True
+        self.night_color = DEFAULT_RGB_NIGHT_COLOR
+        self.day_color = DEFAULT_RGB_DAY_COLOR
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any] | None) -> RgbSettings:
+        if not isinstance(data, dict):
+            return cls()
+        try:
+            led_count = int(data.get("led_count", DEFAULT_RGB_LED_COUNT))
+        except (TypeError, ValueError):
+            led_count = DEFAULT_RGB_LED_COUNT
+        night_enabled = bool(data.get("night_enabled", False))
+        day_enabled = bool(data.get("day_enabled", True))
+        if night_enabled and day_enabled:
+            day_enabled = False
+        colors: dict[str, str] = {}
+        raw_colors = data.get("key_press_colors", {})
+        if isinstance(raw_colors, dict):
+            for key, value in raw_colors.items():
+                identifier = str(key)
+                if identifier.isdigit() and 1 <= int(identifier) <= 9:
+                    colors[identifier] = _normalize_hex_color(
+                        value, DEFAULT_RGB_PRESS_COLOR
+                    )
+        return cls(
+            night_enabled=night_enabled,
+            night_color=_normalize_hex_color(
+                data.get("night_color", DEFAULT_RGB_NIGHT_COLOR),
+                DEFAULT_RGB_NIGHT_COLOR,
+            ),
+            day_enabled=day_enabled,
+            day_color=_normalize_hex_color(
+                data.get("day_color", DEFAULT_RGB_DAY_COLOR),
+                DEFAULT_RGB_DAY_COLOR,
+            ),
+            led_count=max(1, min(9, led_count)),
+            key_press_colors=colors,
+        )
+
 
 @dataclass(slots=True)
 class Action:
@@ -115,6 +199,7 @@ class Profile:
         default_factory=lambda: {"1": "volume", "2": "microphone"}
     )
     chords: dict[str, Action] = field(default_factory=dict)
+    rgb: RgbSettings = field(default_factory=RgbSettings)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -134,6 +219,9 @@ class Profile:
     def reset_controls(self, identifiers: tuple[str, ...]) -> None:
         for identifier in identifiers:
             self.keys[identifier] = default_control_action(identifier)
+        self.rgb.reset_press_colors()
+        self.rgb.reset_mode_colors()
+        self.rgb.led_count = DEFAULT_RGB_LED_COUNT
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Profile:
@@ -171,5 +259,9 @@ class Profile:
                 ):
                     key = "+".join(sorted(identifiers, key=int))
                     profile.chords[key] = Action.from_dict(raw_action)
+
+        raw_rgb = data.get("rgb")
+        if isinstance(raw_rgb, dict):
+            profile.rgb = RgbSettings.from_dict(raw_rgb)
 
         return profile

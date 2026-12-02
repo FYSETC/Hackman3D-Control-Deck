@@ -1,9 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 from PyInstaller.utils.hooks import collect_submodules
 
-hiddenimports = [
-    'AppKit', 'ApplicationServices', 'Foundation', 'Quartz', 'objc',
-]
+hiddenimports = []
 hiddenimports += collect_submodules('pynput')
 
 
@@ -38,7 +36,8 @@ exe = EXE(
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    icon=['src/hackman_control_deck/assets/hcd_app_icon.icns'],
+    version='scripts/windows_version_info.txt',
+    icon=['src/hackman_control_deck/assets/hcd_app_icon.ico'],
 )
 coll = COLLECT(
     exe,
@@ -48,15 +47,4 @@ coll = COLLECT(
     upx=True,
     upx_exclude=[],
     name='HackMan3D Control Deck',
-)
-app = BUNDLE(
-    coll,
-    name='HackMan3D Control Deck.app',
-    icon='src/hackman_control_deck/assets/hcd_app_icon.icns',
-    bundle_identifier='com.hackman3d.control-deck',
-    info_plist={
-        'CFBundleShortVersionString': '1.6.7',
-        'CFBundleVersion': '1.6.7',
-        'LSMinimumSystemVersion': '12.0',
-    },
 )

@@ -101,7 +101,16 @@ from .firmware_updater import (
     firmware_update_available,
 )
 from .favicon import download_favicon
-from .models import ACTION_TYPES, Action, Profile, matching_chord
+from .models import (
+    ACTION_TYPES,
+    Action,
+    DEFAULT_RGB_DAY_COLOR,
+    DEFAULT_RGB_LED_COUNT,
+    DEFAULT_RGB_NIGHT_COLOR,
+    DEFAULT_RGB_PRESS_COLOR,
+    Profile,
+    matching_chord,
+)
 from .macos_integration import (
     MacMenuBarIcon,
     MacWindowMinimizeHandler,
@@ -506,13 +515,15 @@ class MainWindow(QMainWindow):
     def _set_initial_body_sizes(self) -> None:
         if not hasattr(self, "_body_splitter"):
             return
-        saved = self._settings.value("ui/bodySplitter", QByteArray())
+        saved = self._settings.value("ui/bodySplitter.v3", QByteArray())
         if isinstance(saved, QByteArray) and not saved.isEmpty():
             return
         available = max(0, self._body_splitter.width())
-        sidebar_width = min(240, max(210, round(available * 0.16)))
-        editor_width = min(410, max(340, round(available * 0.23)))
-        device_width = max(360, available - sidebar_width - editor_width)
+        sidebar_width = min(240, max(210, round(available * 0.15)))
+        # Give the Action editor a wider default so Mode / RGB controls fit
+        # without requiring a manual splitter drag first.
+        editor_width = min(560, max(460, round(available * 0.34)))
+        device_width = max(340, available - sidebar_width - editor_width)
         self._body_splitter.setSizes([sidebar_width, device_width, editor_width])
 
     def _build_ui(self) -> None:
@@ -535,13 +546,14 @@ class MainWindow(QMainWindow):
         self._body_splitter.addWidget(self._build_editor())
         self._body_splitter.setStretchFactor(0, 0)
         self._body_splitter.setStretchFactor(1, 1)
-        self._body_splitter.setStretchFactor(2, 0)
-        saved_splitter = self._settings.value("ui/bodySplitter", QByteArray())
+        self._body_splitter.setStretchFactor(2, 1)
+        # v3 invalidates older Action defaults saved under previous splitter keys.
+        saved_splitter = self._settings.value("ui/bodySplitter.v3", QByteArray())
         if isinstance(saved_splitter, QByteArray) and not saved_splitter.isEmpty():
             self._body_splitter.restoreState(saved_splitter)
         self._body_splitter.splitterMoved.connect(
             lambda position, index: self._settings.setValue(
-                "ui/bodySplitter", self._body_splitter.saveState()
+                "ui/bodySplitter.v3", self._body_splitter.saveState()
             )
         )
         root_layout.addWidget(self._body_splitter, 1)
@@ -856,7 +868,7 @@ class MainWindow(QMainWindow):
 
     def _build_editor(self) -> QWidget:
         frame = QFrame(objectName="editor")
-        frame.setMinimumWidth(300)
+        frame.setMinimumWidth(400)
         outer_layout = QVBoxLayout(frame)
         outer_layout.setContentsMargins(0, 0, 0, 0)
         scroll = QScrollArea()
@@ -1014,9 +1026,92 @@ class MainWindow(QMainWindow):
             self._runner.run,
             self,
         )
+
+        rgb_tab = QWidget()
+        rgb_layout = QVBoxLayout(rgb_tab)
+        rgb_layout.setContentsMargins(10, 14, 10, 14)
+        rgb_layout.setSpacing(10)
+
+        self._rgb_led_count_label = QLabel("RGB LED count (1–9)")
+        rgb_layout.addWidget(self._rgb_led_count_label)
+        self._rgb_led_count = QSpinBox()
+        self._rgb_led_count.setRange(1, 9)
+        self._rgb_led_count.setValue(DEFAULT_RGB_LED_COUNT)
+        self._rgb_led_count.valueChanged.connect(self._rgb_led_count_changed)
+        rgb_layout.addWidget(self._rgb_led_count)
+        self._rgb_led_count_hint = QLabel(
+            "Supported range is 1–9. Set this to the number of WS2812 LEDs installed on the device.",
+            objectName="subtitle",
+        )
+        self._rgb_led_count_hint.setWordWrap(True)
+        rgb_layout.addWidget(self._rgb_led_count_hint)
+
+        press_row = QHBoxLayout()
+        self._rgb_press_color_label = QLabel("Key press color")
+        press_row.addWidget(self._rgb_press_color_label, 1)
+        self._rgb_press_color_button = QPushButton()
+        self._rgb_press_color_button.setMinimumWidth(120)
+        self._rgb_press_color_button.setEnabled(True)
+        self._rgb_press_color_button.clicked.connect(self._choose_rgb_press_color)
+        press_row.addWidget(self._rgb_press_color_button)
+        rgb_layout.addLayout(press_row)
+        self._rgb_help_label = QLabel(
+            "Choose how many WS2812 LEDs are installed and the press color for the selected key.",
+            objectName="subtitle",
+        )
+        self._rgb_help_label.setWordWrap(True)
+        rgb_layout.addWidget(self._rgb_help_label)
+        rgb_layout.addStretch()
+
+        mode_tab = QWidget()
+        mode_layout = QVBoxLayout(mode_tab)
+        mode_layout.setContentsMargins(10, 14, 10, 14)
+        mode_layout.setSpacing(10)
+
+        self._rgb_night_checkbox = QCheckBox("Night mode")
+        self._rgb_night_checkbox.toggled.connect(self._rgb_night_toggled)
+        mode_layout.addWidget(self._rgb_night_checkbox)
+        night_row = QHBoxLayout()
+        self._rgb_night_color_label = QLabel("Night mode color")
+        night_row.addWidget(self._rgb_night_color_label, 1)
+        self._rgb_night_color_button = QPushButton()
+        self._rgb_night_color_button.setMinimumWidth(120)
+        self._rgb_night_color_button.clicked.connect(
+            lambda: self._choose_rgb_color("night")
+        )
+        night_row.addWidget(self._rgb_night_color_button)
+        mode_layout.addLayout(night_row)
+
+        self._rgb_day_checkbox = QCheckBox("Day mode")
+        self._rgb_day_checkbox.toggled.connect(self._rgb_day_toggled)
+        mode_layout.addWidget(self._rgb_day_checkbox)
+        day_row = QHBoxLayout()
+        self._rgb_day_color_label = QLabel("Day mode color")
+        day_row.addWidget(self._rgb_day_color_label, 1)
+        self._rgb_day_color_button = QPushButton()
+        self._rgb_day_color_button.setMinimumWidth(120)
+        self._rgb_day_color_button.clicked.connect(
+            lambda: self._choose_rgb_color("day")
+        )
+        day_row.addWidget(self._rgb_day_color_button)
+        mode_layout.addLayout(day_row)
+        self._mode_help_label = QLabel(
+            "Night and day modes are mutually exclusive. When enabled, all idle LEDs stay lit in the selected color until a key is pressed.",
+            objectName="subtitle",
+        )
+        self._mode_help_label.setWordWrap(True)
+        mode_layout.addWidget(self._mode_help_label)
+        mode_layout.addStretch()
+
+        self._loading_rgb = False
+        self._refresh_rgb_editor()
+
         self._press_tabs.addTab(short_tab, "Short press")
         self._press_tabs.addTab(long_tab, "Long press")
         self._press_tabs.addTab(self._key_combinations_editor, "Combination")
+        self._press_tabs.addTab(rgb_tab, "RGB")
+        self._press_tabs.addTab(mode_tab, "Mode")
+        self._press_tabs.currentChanged.connect(self._press_tab_changed)
         layout.addWidget(self._press_tabs, 1)
         self._save_action_button = QPushButton("Save actions", objectName="accent")
         self._save_action_button.clicked.connect(lambda: self._save_action(True))
@@ -1122,6 +1217,18 @@ class MainWindow(QMainWindow):
         self._press_tabs.setTabText(0, self._text("short_press"))
         self._press_tabs.setTabText(1, self._text("long_press"))
         self._press_tabs.setTabText(2, self._text("combination"))
+        self._press_tabs.setTabText(3, self._text("rgb_tab"))
+        self._press_tabs.setTabText(4, self._text("mode_tab"))
+        self._rgb_night_checkbox.setText(self._text("rgb_night_mode"))
+        self._rgb_night_color_label.setText(self._text("rgb_night_color"))
+        self._rgb_day_checkbox.setText(self._text("rgb_day_mode"))
+        self._rgb_day_color_label.setText(self._text("rgb_day_color"))
+        self._rgb_led_count_label.setText(self._text("rgb_led_count"))
+        self._rgb_led_count_hint.setText(self._text("rgb_led_count_hint"))
+        self._rgb_press_color_label.setText(self._text("rgb_press_color"))
+        self._rgb_help_label.setText(self._text("rgb_help"))
+        self._mode_help_label.setText(self._text("mode_help"))
+        self._refresh_rgb_editor()
         self._firmware_button.setText(self._text("firmware_button"))
         self._updates_button.setText(self._text("check_updates"))
         self._diagnostics_button.setText(self._text("diagnostics_button"))
@@ -1540,6 +1647,8 @@ class MainWindow(QMainWindow):
             )
         self._profile_name.setText(self._profile.name)
         self._refresh_control_labels()
+        self._refresh_rgb_editor()
+        self._sync_rgb_to_device()
         self._schedule_pro_sync(force=True)
         if self._selection:
             self._show_action(self._selection)
@@ -1802,8 +1911,141 @@ class MainWindow(QMainWindow):
             self._long_icon_source = action.long_icon_source
             self._update_value_hint()
             self._update_long_value_hint()
+            self._refresh_rgb_editor()
         finally:
             self._loading_action = False
+
+    def _style_color_button(self, button: QPushButton, color: str) -> None:
+        normalized = self._normalized_color(color, "#000000")
+        foreground = "#080808" if QColor(normalized).lightness() > 145 else "#FFFFFF"
+        button.setText(normalized)
+        button.setStyleSheet(
+            f"background:{normalized};color:{foreground};border:1px solid #777777;"
+        )
+
+    def _refresh_rgb_editor(self) -> None:
+        if not hasattr(self, "_rgb_night_checkbox"):
+            return
+        rgb = self._profile.rgb
+        self._loading_rgb = True
+        try:
+            self._rgb_night_checkbox.setChecked(rgb.night_enabled)
+            self._rgb_day_checkbox.setChecked(rgb.day_enabled)
+            self._rgb_led_count.setValue(rgb.led_count)
+            self._style_color_button(self._rgb_night_color_button, rgb.night_color)
+            self._style_color_button(self._rgb_day_color_button, rgb.day_color)
+            key_id = self._rgb_target_key_id()
+            self._style_color_button(
+                self._rgb_press_color_button,
+                rgb.press_color_for(key_id),
+            )
+            self._rgb_night_checkbox.setEnabled(True)
+            self._rgb_day_checkbox.setEnabled(True)
+            self._rgb_led_count.setEnabled(True)
+            self._rgb_night_color_button.setEnabled(True)
+            self._rgb_day_color_button.setEnabled(True)
+            self._rgb_press_color_button.setEnabled(True)
+        finally:
+            self._loading_rgb = False
+
+    def _rgb_target_key_id(self) -> str:
+        if self._selection and str(self._selection).isdigit():
+            return str(self._selection)
+        return "1"
+
+    def _save_rgb_settings(self, sync_device: bool = True) -> None:
+        self._store.save(self._profile)
+        if sync_device:
+            self._sync_rgb_to_device()
+
+    def _sync_rgb_to_device(self) -> None:
+        if not self._connected:
+            return
+        rgb = self._profile.rgb
+        self._device.set_rgb_config(
+            night_enabled=rgb.night_enabled,
+            night_color=rgb.night_color,
+            day_enabled=rgb.day_enabled,
+            day_color=rgb.day_color,
+            led_count=rgb.led_count,
+        )
+        for key_id in range(1, 10):
+            self._device.set_rgb_key_color(
+                key_id,
+                rgb.press_color_for(str(key_id)),
+            )
+
+    def _rgb_night_toggled(self, checked: bool) -> None:
+        if self._loading_rgb:
+            return
+        self._profile.rgb.night_enabled = bool(checked)
+        if checked:
+            self._profile.rgb.day_enabled = False
+            self._loading_rgb = True
+            self._rgb_day_checkbox.setChecked(False)
+            self._loading_rgb = False
+        self._save_rgb_settings()
+
+    def _rgb_day_toggled(self, checked: bool) -> None:
+        if self._loading_rgb:
+            return
+        self._profile.rgb.day_enabled = bool(checked)
+        if checked:
+            self._profile.rgb.night_enabled = False
+            self._loading_rgb = True
+            self._rgb_night_checkbox.setChecked(False)
+            self._loading_rgb = False
+        self._save_rgb_settings()
+
+    def _rgb_led_count_changed(self, value: int) -> None:
+        if self._loading_rgb:
+            return
+        self._profile.rgb.led_count = max(1, min(9, int(value)))
+        self._save_rgb_settings()
+
+    def _press_tab_changed(self, index: int) -> None:
+        # RGB is index 3 and Mode is index 4.
+        if index in {3, 4}:
+            self._refresh_rgb_editor()
+
+    def _choose_rgb_press_color(self) -> None:
+        self._choose_rgb_color("press")
+
+    def _choose_rgb_color(self, target: str) -> None:
+        rgb = self._profile.rgb
+        if target == "night":
+            initial = rgb.night_color
+            title = self._text("rgb_night_color")
+        elif target == "day":
+            initial = rgb.day_color
+            title = self._text("rgb_day_color")
+        else:
+            key_id = self._rgb_target_key_id()
+            initial = rgb.press_color_for(key_id)
+            title = self._text("rgb_press_color")
+        chosen = QColorDialog.getColor(
+            QColor(initial),
+            self,
+            title,
+            QColorDialog.ColorDialogOption.DontUseNativeDialog,
+        )
+        if not chosen.isValid():
+            return
+        color = chosen.name(QColor.NameFormat.HexRgb).upper()
+        if target == "night":
+            rgb.night_color = color or DEFAULT_RGB_NIGHT_COLOR
+            self._style_color_button(self._rgb_night_color_button, rgb.night_color)
+        elif target == "day":
+            rgb.day_color = color or DEFAULT_RGB_DAY_COLOR
+            self._style_color_button(self._rgb_day_color_button, rgb.day_color)
+        else:
+            key_id = self._rgb_target_key_id()
+            rgb.set_press_color(key_id, color or DEFAULT_RGB_PRESS_COLOR)
+            self._style_color_button(
+                self._rgb_press_color_button,
+                rgb.press_color_for(key_id),
+            )
+        self._save_rgb_settings()
 
     def _action_type_changed(self, index: int = -1) -> None:
         del index
@@ -1879,6 +2121,8 @@ class MainWindow(QMainWindow):
         self._profile.reset_controls(tuple(self._control_buttons))
         self._store.save(self._profile)
         self._refresh_control_labels()
+        self._refresh_rgb_editor()
+        self._sync_rgb_to_device()
         self._schedule_pro_sync(force=True)
         if self._selection:
             self._show_action(self._selection)
@@ -3377,6 +3621,8 @@ $result | ConvertTo-Json -Compress
         brightness = self._led_brightness.get(info.model_identifier)
         if brightness is not None:
             self._device.set_led_brightness(brightness["connection"], brightness["feedback"])
+        if info.model_identifier in {"HCD-BASE", "HCD-C3-TEST"}:
+            self._sync_rgb_to_device()
         self._profile.ensure_controls(info.key_count, info.potentiometer_count)
         self._store.save(self._profile)
         self._device_preview.set_model(

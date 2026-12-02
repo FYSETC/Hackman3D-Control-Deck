@@ -21,16 +21,57 @@ python -m PyInstaller `
     --collect-submodules pynput `
     run.py
 
-$InnoSetup = Join-Path ${env:ProgramFiles(x86)} "Inno Setup 6\ISCC.exe"
-if (-not (Test-Path $InnoSetup)) {
-    $InnoSetup = Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe"
+function Find-InnoSetupCompiler {
+    if ($env:HCD_ISCC -and (Test-Path -LiteralPath $env:HCD_ISCC)) {
+        return $env:HCD_ISCC
+    }
+
+    $programFilesX86 = ${env:ProgramFiles(x86)}
+    $candidates = @(
+        (Join-Path $programFilesX86 "Inno Setup 7\ISCC.exe"),
+        (Join-Path $env:ProgramFiles "Inno Setup 7\ISCC.exe"),
+        (Join-Path $programFilesX86 "Inno Setup 6\ISCC.exe"),
+        (Join-Path $env:ProgramFiles "Inno Setup 6\ISCC.exe"),
+        (Join-Path $programFilesX86 "Inno Setup 5\ISCC.exe"),
+        (Join-Path $env:ProgramFiles "Inno Setup 5\ISCC.exe"),
+        (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 7\ISCC.exe"),
+        (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe"),
+        "G:\install\Inno Setup 7\ISCC.exe",
+        "G:\install\Inno Setup 6\ISCC.exe"
+    )
+
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path -LiteralPath $candidate)) {
+            return $candidate
+        }
+    }
+
+    $fromPath = Get-Command "ISCC.exe" -ErrorAction SilentlyContinue
+    if ($null -ne $fromPath) {
+        return $fromPath.Source
+    }
+
+    return $null
 }
 
-if (Test-Path $InnoSetup) {
+$InnoSetup = Find-InnoSetupCompiler
+if ($InnoSetup) {
+    Write-Host "Using Inno Setup compiler: $InnoSetup"
     & $InnoSetup "/DMyAppVersion=$Version" "windows_installer.iss"
+    $Installer = Join-Path $ScriptDirectory "dist\HackMan3D-Control-Deck-Windows-$Version-Setup.exe"
+    if (-not (Test-Path -LiteralPath $Installer)) {
+        throw "Inno Setup finished, but installer was not found at: $Installer"
+    }
     Write-Host "Installer complete: dist\HackMan3D-Control-Deck-Windows-$Version-Setup.exe"
 } else {
-    Write-Warning "Inno Setup 6 was not found. The portable application was built, but the installer was skipped."
+    Write-Warning @"
+Inno Setup compiler (ISCC.exe) was not found. The portable application was built, but the installer was skipped.
+
+Install Inno Setup 6/7 from https://jrsoftware.org/isdl.php
+Or set HCD_ISCC to the full path of ISCC.exe, then re-run this script.
+Example:
+  `$env:HCD_ISCC = 'G:\install\Inno Setup 7\ISCC.exe'
+"@
 }
 
 Write-Host "Portable application: dist\HackMan3D Control Deck\HackMan3D Control Deck.exe"

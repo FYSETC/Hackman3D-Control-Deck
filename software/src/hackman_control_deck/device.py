@@ -19,6 +19,19 @@ from .constants import (
 from .protocol import DeviceEvent, DeviceInfo, parse_line
 
 
+def _rgb_hex(color: str) -> str:
+    text = str(color or "").strip()
+    if text.startswith("#"):
+        text = text[1:]
+    if len(text) != 6:
+        return "000000"
+    try:
+        int(text, 16)
+    except ValueError:
+        return "000000"
+    return text.upper()
+
+
 class HcdDeviceManager(QObject):
     connection_changed = Signal(bool, str)
     status_changed = Signal(str)
@@ -130,6 +143,32 @@ class HcdDeviceManager(QObject):
         feedback = max(0, min(100, int(feedback_percentage)))
         self._write_line(f"HCD_SET_CONNECTION_BRIGHTNESS|{connection}")
         self._write_line(f"HCD_SET_FEEDBACK_BRIGHTNESS|{feedback}")
+
+    def set_rgb_config(
+        self,
+        *,
+        night_enabled: bool,
+        night_color: str,
+        day_enabled: bool,
+        day_color: str,
+        led_count: int,
+    ) -> None:
+        if not self._connected:
+            return
+        self._write_line(
+            "HCD_RGB_CONFIG|"
+            f"{1 if night_enabled else 0}|"
+            f"{_rgb_hex(night_color)}|"
+            f"{1 if day_enabled else 0}|"
+            f"{_rgb_hex(day_color)}|"
+            f"{max(1, min(9, int(led_count)))}"
+        )
+
+    def set_rgb_key_color(self, key_id: int, color: str) -> None:
+        if not self._connected:
+            return
+        key = max(1, min(9, int(key_id)))
+        self._write_line(f"HCD_RGB_KEY|{key}|{_rgb_hex(color)}")
 
     def set_pro_layout(
         self,

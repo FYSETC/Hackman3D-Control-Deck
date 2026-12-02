@@ -25,8 +25,8 @@ a 115200-baud USB serial connection. Fields are separated with `|`.
 | Message | Purpose |
 | --- | --- |
 | `HCD_PONG` | Heartbeat acknowledgement |
-| `HCD_READY|1.7.1` | Device boot announcement |
-| `HCD_INFO|HackMan3D Control Deck|HCD-BASE|1.7.1|9` | HCD-BASE information |
+| `HCD_READY|1.6.8` | Device boot announcement |
+| `HCD_INFO|HackMan3D Control Deck|HCD-BASE|1.6.8|9` | HCD-BASE information |
 | `HCD_INFO|HackMan3D Control Deck Plus|HCD-PLUS|1.1.2|12|2` | HCD Plus information |
 | `HCD_INFO|HackMan3D Control Deck Pro|HCD-PRO|1.3.6|28|0|...` | HCD Pro information and icon signatures |
 | `HCD_KEY|1|DOWN` | Key or Pro touch-key pressed |
@@ -41,8 +41,10 @@ Desktop lighting commands:
 | Command | Purpose |
 | --- | --- |
 | `HCD_SET_CONNECTION_BRIGHTNESS|0..100` | Base/Plus red heartbeat LED PWM level |
-| `HCD_SET_FEEDBACK_BRIGHTNESS|0..100` | White action bar PWM level on all models |
-| `HCD_SET_LED_HOLD|0..2000` | Minimum action-bar duration in milliseconds |
+| `HCD_SET_FEEDBACK_BRIGHTNESS|0..100` | HCD-BASE WS2812 intensity / white action bar on other models |
+| `HCD_SET_LED_HOLD|0..2000` | Minimum action-bar duration in milliseconds (Plus/Pro; ignored by HCD-BASE WS2812) |
+| `HCD_RGB_CONFIG|<night_en>|<RRGGBB>|<day_en>|<RRGGBB>|<1-9>` | HCD-BASE idle night/day colors and LED count |
+| `HCD_RGB_KEY|<1-9>|<RRGGBB>` | HCD-BASE per-key press color |
 
 The brightness commands change intensity only. They do not change when a light
 is allowed to turn on.
@@ -53,9 +55,10 @@ HCD Pro firmware 1.3.6 replies with
 that are not acknowledged.
 
 The firmware considers the desktop app connected after a valid `HCD_PING`. If
-no heartbeat arrives for roughly three seconds, the connection indicator and
-physical feedback light turn off. Pro touch events are ignored until the USB
-heartbeat is active.
+no heartbeat arrives for roughly three seconds, the connection indicator turns
+off. On HCD-BASE, WS2812B pixels follow the RGB tab settings: optional night/day idle
+colors, configurable LED count, and per-key press colors. Pro touch events are
+ignored until the USB heartbeat is active.
 
 ## USB discovery
 

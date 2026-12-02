@@ -33,6 +33,54 @@ void sendInfo() {
   Serial.println(HcdConfig::KEY_COUNT);
 }
 
+bool parseHexNibble(char value, uint8_t* out) {
+  if (value >= '0' && value <= '9') {
+    *out = static_cast<uint8_t>(value - '0');
+    return true;
+  }
+  if (value >= 'a' && value <= 'f') {
+    *out = static_cast<uint8_t>(value - 'a' + 10);
+    return true;
+  }
+  if (value >= 'A' && value <= 'F') {
+    *out = static_cast<uint8_t>(value - 'A' + 10);
+    return true;
+  }
+  return false;
+}
+
+bool parseRgbHex(const char* text, uint8_t* red, uint8_t* green, uint8_t* blue) {
+  if (text == nullptr || strlen(text) != 6) {
+    return false;
+  }
+  uint8_t nibbles[6];
+  for (uint8_t index = 0; index < 6; ++index) {
+    if (!parseHexNibble(text[index], &nibbles[index])) {
+      return false;
+    }
+  }
+  *red = static_cast<uint8_t>((nibbles[0] << 4) | nibbles[1]);
+  *green = static_cast<uint8_t>((nibbles[2] << 4) | nibbles[3]);
+  *blue = static_cast<uint8_t>((nibbles[4] << 4) | nibbles[5]);
+  return true;
+}
+
+// Split the next '|' field in-place. Returns nullptr at end of string.
+char* nextField(char** cursor) {
+  if (cursor == nullptr || *cursor == nullptr || **cursor == '\0') {
+    return nullptr;
+  }
+  char* start = *cursor;
+  char* split = strchr(start, '|');
+  if (split == nullptr) {
+    *cursor = start + strlen(start);
+    return start;
+  }
+  *split = '\0';
+  *cursor = split + 1;
+  return start;
+}
+
 void handleLine(const char* line) {
   if (strcmp(line, "HCD_PING") == 0) {
     lastHeartbeatAt = millis();
@@ -82,6 +130,77 @@ void handleLine(const char* line) {
         strtoul(line + sizeof(FEEDBACK_BRIGHTNESS_PREFIX) - 1, nullptr, 10),
         100UL));
     HcdLeds::setFeedbackBrightness(percentage);
+    return;
+  }
+
+  constexpr char RGB_CONFIG_PREFIX[] = "HCD_RGB_CONFIG|";
+  if (strncmp(line, RGB_CONFIG_PREFIX, sizeof(RGB_CONFIG_PREFIX) - 1) == 0) {
+    // HCD_RGB_CONFIG|<night_en>|<RRGGBB>|<day_en>|<RRGGBB>|<count>
+    char payload[HcdConfig::SERIAL_LINE_LENGTH];
+    strncpy(payload, line + sizeof(RGB_CONFIG_PREFIX) - 1, sizeof(payload) - 1);
+    payload[sizeof(payload) - 1] = '\0';
+    char* cursor = payload;
+    char* nightEnToken = nextField(&cursor);
+    char* nightColorToken = nextField(&cursor);
+    char* dayEnToken = nextField(&cursor);
+    char* dayColorToken = nextField(&cursor);
+    char* countToken = nextField(&cursor);
+    if (nightEnToken == nullptr || nightColorToken == nullptr ||
+        dayEnToken == nullptr || dayColorToken == nullptr ||
+        countToken == nullptr) {
+      return;
+    }
+    uint8_t nightR = 0;
+    uint8_t nightG = 0;
+    uint8_t nightB = 0;
+    uint8_t dayR = 0;
+    uint8_t dayG = 0;
+    uint8_t dayB = 0;
+    if (!parseRgbHex(nightColorToken, &nightR, &nightG, &nightB) ||
+        !parseRgbHex(dayColorToken, &dayR, &dayG, &dayB)) {
+      return;
+    }
+    const bool nightEnabled = strtoul(nightEnToken, nullptr, 10) != 0;
+    const bool dayEnabled = strtoul(dayEnToken, nullptr, 10) != 0;
+    uint8_t ledCount = static_cast<uint8_t>(min(strtoul(countToken, nullptr, 10), 9UL));
+    if (ledCount == 0) {
+      ledCount = 1;
+    }
+    HcdLeds::setRgbConfig(
+        nightEnabled,
+        nightR,
+        nightG,
+        nightB,
+        dayEnabled,
+        dayR,
+        dayG,
+        dayB,
+        ledCount);
+    return;
+  }
+
+  constexpr char RGB_KEY_PREFIX[] = "HCD_RGB_KEY|";
+  if (strncmp(line, RGB_KEY_PREFIX, sizeof(RGB_KEY_PREFIX) - 1) == 0) {
+    // HCD_RGB_KEY|<1-9>|<RRGGBB>
+    char payload[HcdConfig::SERIAL_LINE_LENGTH];
+    strncpy(payload, line + sizeof(RGB_KEY_PREFIX) - 1, sizeof(payload) - 1);
+    payload[sizeof(payload) - 1] = '\0';
+    char* cursor = payload;
+    char* keyToken = nextField(&cursor);
+    char* colorToken = nextField(&cursor);
+    if (keyToken == nullptr || colorToken == nullptr) {
+      return;
+    }
+    const unsigned long keyId = strtoul(keyToken, nullptr, 10);
+    uint8_t red = 0;
+    uint8_t green = 0;
+    uint8_t blue = 0;
+    if (keyId < 1 || keyId > HcdConfig::KEY_COUNT ||
+        !parseRgbHex(colorToken, &red, &green, &blue)) {
+      return;
+    }
+    HcdLeds::setKeyPressColor(
+        static_cast<uint8_t>(keyId - 1), red, green, blue);
   }
 }
 

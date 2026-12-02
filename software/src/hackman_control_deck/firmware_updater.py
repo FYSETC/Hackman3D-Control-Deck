@@ -30,7 +30,7 @@ class FirmwareTarget:
         return f"HackMan3DControlDeck-{self.model_identifier}-{self.version}.{extension}"
 
 FIRMWARE_TARGETS = {
-    "HCD-BASE": FirmwareTarget("HCD-BASE", "HCD-BASE", "1.7.1", 9, 0),
+    "HCD-BASE": FirmwareTarget("HCD-BASE", "HCD-BASE", "1.6.8", 9, 0),
     "HCD-C3-TEST": FirmwareTarget(
         "HCD-C3-TEST",
         "HCD Base Slim — 9 buttons",
