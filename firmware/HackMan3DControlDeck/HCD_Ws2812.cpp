@@ -5,7 +5,7 @@
 
 namespace {
 
-constexpr uint8_t MAX_LEDS = 8;
+constexpr uint8_t MAX_LEDS = 9;
 
 uint8_t ledCount = 0;
 uint8_t pixels[MAX_LEDS * 3];

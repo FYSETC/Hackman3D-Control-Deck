@@ -133,14 +133,19 @@ class DevicePreview(QWidget):
             if model_identifier in {"HCD-BASE", "HCD-C3-TEST", "HCD-PLUS", "HCD-PRO"}
             else "HCD-BASE"
         )
+        effective_key_count = max(1, key_count)
+        if normalized_model == "HCD-BASE":
+            effective_key_count = min(effective_key_count, len(self._KEY_CENTERS))
+        elif normalized_model == "HCD-C3-TEST":
+            effective_key_count = min(effective_key_count, len(self._SLIM_KEY_CENTERS))
         if (
             normalized_model == self._model_identifier
-            and key_count == self._key_count
+            and effective_key_count == self._key_count
             and potentiometer_count == self._potentiometer_count
         ):
             return
         self._model_identifier = normalized_model
-        self._key_count = max(1, key_count)
+        self._key_count = effective_key_count
         self._potentiometer_count = max(0, potentiometer_count)
         self._configure_controls()
         self._layout_controls()
@@ -576,9 +581,11 @@ class DevicePreview(QWidget):
         button_height = max(42, round(118 * scale))
         icon_size = max(20, round(62 * scale))
         for index, center in enumerate(self._KEY_CENTERS, start=1):
+            button = self.buttons.get(str(index))
+            if button is None:
+                continue
             center_x = self._image_rect.left() + round(center[0] * scale)
             center_y = self._image_rect.top() + round(center[1] * scale)
-            button = self.buttons[str(index)]
             button.setIconSize(QSize(icon_size, icon_size))
             button.setGeometry(
                 QRect(

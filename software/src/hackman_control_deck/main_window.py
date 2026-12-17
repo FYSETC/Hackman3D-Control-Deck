@@ -3609,8 +3609,13 @@ $result | ConvertTo-Json -Compress
             self._store.save(self._profile)
             self._store.set_model(profile_model)
             self._reload_profile_list()
+        visible_key_count = (
+            min(info.key_count, 9)
+            if info.model_identifier in {"HCD-BASE", "HCD-C3-TEST"}
+            else info.key_count
+        )
         self._device_info_data = info
-        self._key_combinations_editor.set_context(self._profile, info.key_count)
+        self._key_combinations_editor.set_context(self._profile, visible_key_count)
         display_product = (
             "HackMan3D Control Deck Base Slim"
             if info.model_identifier == "HCD-C3-TEST"
@@ -3623,11 +3628,11 @@ $result | ConvertTo-Json -Compress
             self._device.set_led_brightness(brightness["connection"], brightness["feedback"])
         if info.model_identifier in {"HCD-BASE", "HCD-C3-TEST"}:
             self._sync_rgb_to_device()
-        self._profile.ensure_controls(info.key_count, info.potentiometer_count)
+        self._profile.ensure_controls(visible_key_count, info.potentiometer_count)
         self._store.save(self._profile)
         self._device_preview.set_model(
             info.model_identifier,
-            info.key_count,
+            visible_key_count,
             info.potentiometer_count,
         )
         self._device_title.setText(display_product)
@@ -3655,7 +3660,7 @@ $result | ConvertTo-Json -Compress
         self._update_diagnostics()
         if self._diagnostics_dialog is not None:
             self._diagnostics_dialog.set_controls(
-                info.key_count,
+                visible_key_count,
                 info.potentiometer_count,
             )
         QTimer.singleShot(250, self._offer_firmware_update)
