@@ -61,8 +61,15 @@ between its assigned pin and GND.
 | Key 7 | D10 |
 | Key 8 | D9 |
 | Key 9 | D8 |
+| Key 10 | D14 (MISO) |
+| Key 11 | D15 (SCLK) |
+| Key 12 | A0 (D18) |
+| Key 13 | A1 (D19) |
+| Key 14 | A2 (D20) |
+| Key 15 | D1 (TX) |
+| Key 16 | D0 (RX) |
 | Connection MOSFET gate | 21 (A3) |
-| Key-feedback WS2812B data (2 LEDs) | 16 (MOSI / PB2) |
+| Key-feedback WS2812B data (up to 16 LEDs) | 16 (MOSI / PB2) |
 
 Pins 1 (TX), 14, 15, 18, 19 and 20 are unused in firmware 1.8.0 and reserved
 for future expansion.
@@ -87,6 +94,6 @@ serial on the Pro Micro does not consume pins 0 and 1.
 
 The connection channel turns on after the desktop app sends `HCD_PING`. It turns
 off if no heartbeat is received for three seconds. WS2812B pixels map 1:1 to
-keys (configurable count 1–9 in the app RGB tab). Idle color comes from night
+keys (configurable count 1–16, default 16 in the app RGB tab). Idle color comes from night
 or day mode when enabled; otherwise idle pixels stay off. Each key uses its own
 press color while held. The connection LED still requires the app heartbeat.

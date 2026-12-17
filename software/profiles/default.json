@@ -9,6 +9,21 @@
     "6": {"type": "none", "value": "", "label": "Key 6"},
     "7": {"type": "none", "value": "", "label": "Key 7"},
     "8": {"type": "none", "value": "", "label": "Key 8"},
-    "9": {"type": "none", "value": "", "label": "Key 9"}
+    "9": {"type": "none", "value": "", "label": "Key 9"},
+    "10": {"type": "none", "value": "", "label": "Key 10"},
+    "11": {"type": "none", "value": "", "label": "Key 11"},
+    "12": {"type": "none", "value": "", "label": "Key 12"},
+    "13": {"type": "none", "value": "", "label": "Key 13"},
+    "14": {"type": "none", "value": "", "label": "Key 14"},
+    "15": {"type": "none", "value": "", "label": "Key 15"},
+    "16": {"type": "none", "value": "", "label": "Key 16"}
+  },
+  "rgb": {
+    "night_enabled": false,
+    "night_color": "#FF087F",
+    "day_enabled": true,
+    "day_color": "#FF087F",
+    "led_count": 16,
+    "key_press_colors": {}
   }
 }

@@ -10,17 +10,18 @@ def test_rgb_settings_round_trip(tmp_path) -> None:
         night_color="#FF087F",
         day_enabled=False,
         day_color="#FF087F",
-        led_count=4,
-        key_press_colors={"1": "#00FF00", "2": "#0000FF"},
+        led_count=16,
+        key_press_colors={"1": "#00FF00", "2": "#0000FF", "16": "#FFAA00"},
     )
     store.save(profile)
 
     loaded = store.load("RGB")
     assert loaded.rgb.night_enabled is True
     assert loaded.rgb.night_color == "#FF087F"
-    assert loaded.rgb.led_count == 4
+    assert loaded.rgb.led_count == 16
     assert loaded.rgb.press_color_for("1") == "#00FF00"
     assert loaded.rgb.press_color_for("3") == "#0000FF"
+    assert loaded.rgb.press_color_for("16") == "#FFAA00"
 
 
 def test_profile_round_trip(tmp_path) -> None:
@@ -32,7 +33,7 @@ def test_profile_round_trip(tmp_path) -> None:
     loaded = store.load("Fusion 360")
     assert loaded.name == "Fusion 360"
     assert loaded.keys["1"] == Action("shortcut", "CTRL+S", "Save")
-    assert len(loaded.keys) == 9
+    assert len(loaded.keys) == 16
 
 
 def test_key_combinations_round_trip_and_prefer_three_keys(tmp_path) -> None:
@@ -87,14 +88,14 @@ def test_profile_names_cannot_overwrite_an_existing_profile(tmp_path) -> None:
 def test_profile_can_reset_all_nine_keys() -> None:
     profile = Profile(name="Editing")
     profile.keys["1"] = Action("shortcut", "CMD+S", "Save")
-    profile.keys["9"] = Action("system", "volume_up", "Volume")
+    profile.keys["16"] = Action("system", "volume_up", "Volume")
 
     profile.reset_keys()
 
-    assert len(profile.keys) == 9
+    assert len(profile.keys) == 16
     assert all(action.type == "none" for action in profile.keys.values())
     assert profile.keys["1"].label == "Key 1"
-    assert profile.keys["9"].label == "Key 9"
+    assert profile.keys["16"].label == "Key 16"
 
 
 def test_reset_controls_clears_rgb_press_colors() -> None:
@@ -115,7 +116,7 @@ def test_reset_controls_clears_rgb_press_colors() -> None:
     assert profile.rgb.day_enabled is True
     assert profile.rgb.night_color == "#FF087F"
     assert profile.rgb.day_color == "#FF087F"
-    assert profile.rgb.led_count == 9
+    assert profile.rgb.led_count == 16
 
 
 def test_profile_supports_hcd_plus_controls() -> None:
@@ -126,7 +127,7 @@ def test_profile_supports_hcd_plus_controls() -> None:
     profile.keys["P1"] = Action("system", "volume_mute", "Mute")
     profile.reset_controls(("12", "P1", "P2"))
 
-    assert len(profile.keys) == 14
+    assert len(profile.keys) == 18
     assert profile.keys["12"].label == "Key 12"
     assert profile.keys["P1"].label == "Encoder 1 click"
     assert profile.keys["P2"].label == "Encoder 2 click"

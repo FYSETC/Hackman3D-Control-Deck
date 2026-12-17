@@ -16,6 +16,7 @@ from .constants import (
     PORT_PROBE_TIMEOUT_MS,
     PORT_SCAN_INTERVAL_MS,
 )
+from .models import MAX_RGB_LED_COUNT
 from .protocol import DeviceEvent, DeviceInfo, parse_line
 
 
@@ -161,13 +162,13 @@ class HcdDeviceManager(QObject):
             f"{_rgb_hex(night_color)}|"
             f"{1 if day_enabled else 0}|"
             f"{_rgb_hex(day_color)}|"
-            f"{max(1, min(9, int(led_count)))}"
+            f"{max(1, min(MAX_RGB_LED_COUNT, int(led_count)))}"
         )
 
     def set_rgb_key_color(self, key_id: int, color: str) -> None:
         if not self._connected:
             return
-        key = max(1, min(9, int(key_id)))
+        key = max(1, min(MAX_RGB_LED_COUNT, int(key_id)))
         self._write_line(f"HCD_RGB_KEY|{key}|{_rgb_hex(color)}")
 
     def set_pro_layout(

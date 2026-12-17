@@ -3,12 +3,16 @@
 #include <avr/interrupt.h>
 #include <avr/io.h>
 
+#include "HCD_Config.h"
+
 namespace {
 
-constexpr uint8_t MAX_LEDS = 8;
+constexpr uint8_t MAX_LEDS = HcdConfig::FEEDBACK_WS2812_MAX_COUNT;
+constexpr uint16_t RESET_DELAY_US = 300;
 
 uint8_t ledCount = 0;
-uint8_t pixels[MAX_LEDS * 3];
+// Reserve one trailing guard byte for the final post-increment load in sendFrame().
+uint8_t pixels[MAX_LEDS * 3 + 1];
 volatile uint8_t* dataPort = nullptr;
 uint8_t dataMask = 0;
 
@@ -62,15 +66,17 @@ void sendFrame() {
       "sbiw %[count], 1\n\t"
       "brne head20%=\n\t"
       : [port] "+e"(port),
+        [ptr] "+e"(ptr),
         [byte] "+r"(b),
         [bit] "+d"(bit),
         [next] "+r"(next),
         [count] "+w"(i)
-      : [ptr] "e"(ptr), [hi] "r"(hi), [lo] "r"(lo));
+      : [hi] "r"(hi), [lo] "r"(lo)
+      : "memory");
   SREG = oldSreg;
 
   *dataPort = lo;
-  delayMicroseconds(80);
+  delayMicroseconds(RESET_DELAY_US);
 }
 
 }  // namespace
@@ -84,7 +90,7 @@ void begin(uint8_t pin, uint8_t count) {
   digitalWrite(pin, LOW);
   setCount(count);
   show();
-  delayMicroseconds(80);
+  delayMicroseconds(RESET_DELAY_US);
   show();
 }
 

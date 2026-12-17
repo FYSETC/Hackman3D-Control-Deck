@@ -162,7 +162,9 @@ void handleLine(const char* line) {
     }
     const bool nightEnabled = strtoul(nightEnToken, nullptr, 10) != 0;
     const bool dayEnabled = strtoul(dayEnToken, nullptr, 10) != 0;
-    uint8_t ledCount = static_cast<uint8_t>(min(strtoul(countToken, nullptr, 10), 9UL));
+    uint8_t ledCount = static_cast<uint8_t>(min(
+        strtoul(countToken, nullptr, 10),
+        static_cast<unsigned long>(HcdConfig::FEEDBACK_WS2812_MAX_COUNT)));
     if (ledCount == 0) {
       ledCount = 1;
     }
@@ -181,7 +183,7 @@ void handleLine(const char* line) {
 
   constexpr char RGB_KEY_PREFIX[] = "HCD_RGB_KEY|";
   if (strncmp(line, RGB_KEY_PREFIX, sizeof(RGB_KEY_PREFIX) - 1) == 0) {
-    // HCD_RGB_KEY|<1-9>|<RRGGBB>
+    // HCD_RGB_KEY|<1-16>|<RRGGBB>
     char payload[HcdConfig::SERIAL_LINE_LENGTH];
     strncpy(payload, line + sizeof(RGB_KEY_PREFIX) - 1, sizeof(payload) - 1);
     payload[sizeof(payload) - 1] = '\0';

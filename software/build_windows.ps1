@@ -8,6 +8,7 @@ if ($Constants -notmatch 'APP_VERSION = "([^"]+)"') {
 }
 $Version = $Matches[1]
 
+python "scripts/build_base_firmware.py"
 python -m pip install -e ".[dev]"
 python -m PyInstaller `
     --noconfirm `

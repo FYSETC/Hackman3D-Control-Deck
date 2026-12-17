@@ -49,7 +49,7 @@ class DiagnosticsDialog(QDialog):
         self._key_states: dict[str, bool] = {}
         self._feedback_active = False
         layout.addLayout(self._key_grid)
-        self.set_controls(9, 0)
+        self.set_controls(16, 0)
 
         leds = QHBoxLayout()
         self._connection_led = QLabel(text("connection_led"), objectName="diagnosticLed")

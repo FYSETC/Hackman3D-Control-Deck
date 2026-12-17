@@ -244,6 +244,12 @@ class DevicePreview(QWidget):
         self._layout_controls()
         self.update()
 
+    def _uses_base_grid(self) -> bool:
+        return (
+            self._model_identifier == "HCD-BASE"
+            and self._key_count > len(self._KEY_CENTERS)
+        )
+
     def paintEvent(self, event: QPaintEvent) -> None:
         super().paintEvent(event)
         painter = QPainter(self)
@@ -253,6 +259,8 @@ class DevicePreview(QWidget):
             self._paint_plus_device(painter)
         elif self._model_identifier == "HCD-PRO":
             self._paint_pro_device(painter)
+        elif self._uses_base_grid():
+            self._paint_base_grid_device(painter)
         elif self._model_identifier == "HCD-C3-TEST":
             slim = (
                 self._slim_feedback_scaled
@@ -271,7 +279,7 @@ class DevicePreview(QWidget):
             self._slim_image_rect.width() / self._SLIM_SOURCE_WIDTH
             if self._model_identifier == "HCD-C3-TEST"
             else self._image_rect.width() / self._SOURCE_WIDTH
-            if self._model_identifier == "HCD-BASE"
+            if self._model_identifier == "HCD-BASE" and not self._uses_base_grid()
             else max(0.45, min(self.width() / 900, self.height() / 600))
         )
         if self._connection_active:
@@ -360,6 +368,107 @@ class DevicePreview(QWidget):
                     return
         super().mousePressEvent(event)
 
+    def _paint_base_grid_device(self, painter: QPainter) -> None:
+        self._base_long_press_cells.clear()
+        panel = self._base_grid_panel()
+        painter.save()
+        painter.setPen(QPen(QColor("#555555"), 2))
+        painter.setBrush(QColor("#111111"))
+        painter.drawRoundedRect(panel, 24, 24)
+        painter.setPen(QColor("#f1f1f1"))
+        painter.drawText(
+            panel.adjusted(22, 14, -56, -14),
+            Qt.AlignTop | Qt.AlignLeft,
+            f"HCD BASE · {self._key_count} KEYS",
+        )
+
+        # Draw a compact 4x4 long-press preview grid on the right side of the panel.
+        lp_rect = self._base_grid_long_press_rect(panel)
+        if lp_rect.width() >= 96 and lp_rect.height() >= 110:
+            painter.setPen(QPen(QColor(255, 255, 255, 110), 1))
+            painter.setBrush(QColor(18, 18, 18, 225))
+            painter.drawRoundedRect(lp_rect, 12, 12)
+            padding = 10
+            label_height = 24
+            painter.setPen(QColor(235, 235, 235))
+            font = painter.font()
+            font.setBold(True)
+            font.setPixelSize(13)
+            painter.setFont(font)
+            painter.drawText(
+                QRect(
+                    lp_rect.left() + padding,
+                    lp_rect.top() + 8,
+                    lp_rect.width() - padding * 2,
+                    label_height,
+                ),
+                Qt.AlignCenter,
+                self._base_long_press_label,
+            )
+            columns = 4
+            rows = max(1, (self._key_count + columns - 1) // columns)
+            gap = 5
+            avail_w = lp_rect.width() - padding * 2
+            avail_h = lp_rect.height() - padding * 2 - label_height - 4
+            cell_size = max(
+                18,
+                min(
+                    (avail_w - gap * (columns - 1)) // columns,
+                    (avail_h - gap * (rows - 1)) // rows,
+                ),
+            )
+            grid_w = cell_size * columns + gap * (columns - 1)
+            grid_h = cell_size * rows + gap * (rows - 1)
+            grid_left = lp_rect.left() + (lp_rect.width() - grid_w) // 2
+            grid_top = (
+                lp_rect.top()
+                + padding
+                + label_height
+                + max(0, (avail_h - grid_h) // 2)
+            )
+            small_font = painter.font()
+            small_font.setBold(False)
+            small_font.setPixelSize(max(9, cell_size // 3))
+            painter.setFont(small_font)
+            for index in range(1, self._key_count + 1):
+                row = (index - 1) // columns
+                column = (index - 1) % columns
+                cell = QRect(
+                    grid_left + column * (cell_size + gap),
+                    grid_top + row * (cell_size + gap),
+                    cell_size,
+                    cell_size,
+                )
+                self._base_long_press_cells[str(index)] = cell
+                painter.setPen(QPen(QColor(255, 255, 255, 95), 1))
+                painter.setBrush(QColor(30, 30, 30, 235))
+                painter.drawRoundedRect(cell, 5, 5)
+                icon = self._base_long_press_icons.get(str(index))
+                if icon is not None and not icon.isNull():
+                    inset = max(2, round(cell_size * 0.1))
+                    icon.paint(painter, cell.adjusted(inset, inset, -inset, -inset))
+                else:
+                    painter.setPen(QColor(150, 150, 150))
+                    painter.drawText(cell, Qt.AlignCenter, str(index))
+        painter.restore()
+
+    def _base_grid_panel(self) -> QRect:
+        return self.rect().adjusted(
+            max(10, self.width() // 45),
+            max(10, self.height() // 36),
+            -max(10, self.width() // 45),
+            -max(10, self.height() // 36),
+        )
+
+    def _base_grid_long_press_rect(self, panel: QRect) -> QRect:
+        lp_width = max(124, min(210, round(panel.width() * 0.25)))
+        return QRect(
+            panel.right() - lp_width - 16,
+            panel.top() + 52,
+            lp_width,
+            max(120, panel.height() - 80),
+        )
+
     def _paint_plus_device(self, painter: QPainter) -> None:
         panel = self.rect().adjusted(
             max(20, self.width() // 18),
@@ -444,6 +553,9 @@ class DevicePreview(QWidget):
         if self._model_identifier == "HCD-PRO":
             panel = self._pro_panel().adjusted(18, 18, -18, -18)
             center = QPointF(panel.right() - 26, panel.top() + 22)
+        elif self._uses_base_grid():
+            panel = self._base_grid_panel()
+            center = QPointF(panel.right() - 26, panel.top() + 24)
         elif self._model_identifier == "HCD-PLUS":
             panel = self._plus_panel()
             center = QPointF(panel.right() - 32, panel.top() + 32)
@@ -493,6 +605,10 @@ class DevicePreview(QWidget):
             panel = self._pro_panel().adjusted(18, 18, -18, -18)
             start = QPointF(panel.left() + panel.width() * 0.38, panel.bottom() - 10)
             end = QPointF(panel.left() + panel.width() * 0.62, panel.bottom() - 10)
+        elif self._uses_base_grid():
+            panel = self._base_grid_panel()
+            start = QPointF(panel.left() + panel.width() * 0.16, panel.bottom() - 14)
+            end = QPointF(panel.left() + panel.width() * 0.58, panel.bottom() - 14)
         elif self._model_identifier == "HCD-PLUS":
             panel = self._plus_panel()
             start = QPointF(panel.left() + panel.width() * 0.28, panel.bottom() - 18)
@@ -568,6 +684,9 @@ class DevicePreview(QWidget):
         if self._model_identifier == "HCD-PRO":
             self._layout_pro_controls()
             return
+        if self._uses_base_grid():
+            self._layout_base_grid_controls()
+            return
         if self._model_identifier == "HCD-C3-TEST":
             self._layout_slim_controls()
             return
@@ -603,6 +722,38 @@ class DevicePreview(QWidget):
                 continue
             center_x = self._slim_image_rect.left() + round(center[0] * scale)
             center_y = self._slim_image_rect.top() + round(center[1] * scale)
+            button.setIconSize(QSize(icon_size, icon_size))
+            button.setGeometry(
+                center_x - button_width // 2,
+                center_y - button_height // 2,
+                button_width,
+                button_height,
+            )
+            button.raise_()
+
+    def _layout_base_grid_controls(self) -> None:
+        panel = self._base_grid_panel()
+        lp_rect = self._base_grid_long_press_rect(panel)
+        margin_x = 18
+        keys_left = panel.left() + margin_x
+        keys_right = lp_rect.left() - 14
+        keys_width = max(200, keys_right - keys_left)
+        keys_top = panel.top() + 48
+        keys_height = max(160, panel.bottom() - keys_top - 24)
+        columns = 4
+        rows = max(1, (self._key_count + columns - 1) // columns)
+        cell_width = keys_width / columns
+        cell_height = keys_height / rows
+        button_width = max(54, round(cell_width * 0.86))
+        button_height = max(46, round(cell_height * 0.84))
+        icon_size = max(20, round(min(button_width, button_height) * 0.40))
+        for index in range(1, self._key_count + 1):
+            row = (index - 1) // columns
+            column = (index - 1) % columns
+            center_x = keys_left + round((column + 0.5) * cell_width)
+            center_y = keys_top + round((row + 0.5) * cell_height)
+            button = self.buttons[str(index)]
+            button.setVisible(True)
             button.setIconSize(QSize(icon_size, icon_size))
             button.setGeometry(
                 center_x - button_width // 2,

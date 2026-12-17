@@ -108,6 +108,7 @@ from .models import (
     DEFAULT_RGB_LED_COUNT,
     DEFAULT_RGB_NIGHT_COLOR,
     DEFAULT_RGB_PRESS_COLOR,
+    MAX_RGB_LED_COUNT,
     Profile,
     matching_chord,
 )
@@ -490,6 +491,7 @@ class MainWindow(QMainWindow):
         self._resize_for_screen()
         self._build_tray()
         self._connect_signals()
+        self._device_preview.set_model("HCD-BASE", MAX_RGB_LED_COUNT, 0)
         self._reload_profile_list()
         self._device.start()
         self._apply_language()
@@ -1020,7 +1022,7 @@ class MainWindow(QMainWindow):
         self._key_combinations_editor = KeyCombinationsEditor(
             self._text,
             self._profile,
-            9,
+            MAX_RGB_LED_COUNT,
             self._combination_action_catalog,
             lambda: self._store.save(self._profile),
             self._runner.run,
@@ -1032,15 +1034,15 @@ class MainWindow(QMainWindow):
         rgb_layout.setContentsMargins(10, 14, 10, 14)
         rgb_layout.setSpacing(10)
 
-        self._rgb_led_count_label = QLabel("RGB LED count (1–9)")
+        self._rgb_led_count_label = QLabel("RGB LED count (1–16)")
         rgb_layout.addWidget(self._rgb_led_count_label)
         self._rgb_led_count = QSpinBox()
-        self._rgb_led_count.setRange(1, 9)
+        self._rgb_led_count.setRange(1, MAX_RGB_LED_COUNT)
         self._rgb_led_count.setValue(DEFAULT_RGB_LED_COUNT)
         self._rgb_led_count.valueChanged.connect(self._rgb_led_count_changed)
         rgb_layout.addWidget(self._rgb_led_count)
         self._rgb_led_count_hint = QLabel(
-            "Supported range is 1–9. Set this to the number of WS2812 LEDs installed on the device.",
+            "Supported range is 1–16. Set this to the number of WS2812 LEDs installed on the device.",
             objectName="subtitle",
         )
         self._rgb_led_count_hint.setWordWrap(True)
@@ -1844,17 +1846,19 @@ class MainWindow(QMainWindow):
 
     def _action_for(self, identifier: str) -> Action:
         self._profile.ensure_controls(
-            self._device_info_data.key_count if self._device_info_data else 9,
+            self._current_key_count(),
             self._device_info_data.potentiometer_count if self._device_info_data else 0,
         )
         return self._profile.keys[identifier]
 
     def _current_key_count(self) -> int:
         if self._device_info_data is not None:
+            if self._device_info_data.model_identifier == "HCD-BASE":
+                return max(MAX_RGB_LED_COUNT, self._device_info_data.key_count)
             return self._device_info_data.key_count
         return {"HCD-C3-TEST": 9, "HCD-PLUS": 12, "HCD-PRO": 28}.get(
             self._store.model_identifier,
-            9,
+            MAX_RGB_LED_COUNT,
         )
 
     def _show_action(self, identifier: str) -> None:
@@ -1969,7 +1973,7 @@ class MainWindow(QMainWindow):
             day_color=rgb.day_color,
             led_count=rgb.led_count,
         )
-        for key_id in range(1, 10):
+        for key_id in range(1, MAX_RGB_LED_COUNT + 1):
             self._device.set_rgb_key_color(
                 key_id,
                 rgb.press_color_for(str(key_id)),
@@ -2000,7 +2004,7 @@ class MainWindow(QMainWindow):
     def _rgb_led_count_changed(self, value: int) -> None:
         if self._loading_rgb:
             return
-        self._profile.rgb.led_count = max(1, min(9, int(value)))
+        self._profile.rgb.led_count = max(1, min(MAX_RGB_LED_COUNT, int(value)))
         self._save_rgb_settings()
 
     def _press_tab_changed(self, index: int) -> None:
@@ -2259,18 +2263,28 @@ class MainWindow(QMainWindow):
 
     def _refresh_control_labels(self) -> None:
         long_press_icons: dict[str, QIcon] = {}
+        active_model = self._device_model_identifier or self._store.model_identifier or "HCD-BASE"
         for identifier, button in self._control_buttons.items():
             action = self._action_for(identifier)
             full_label = action.label or f"Key {identifier}"
-            button.setText(self._preview_label(full_label))
+            if identifier.isdigit():
+                if not action.label or action.label.strip().lower() == "unassigned":
+                    button_text = f"Key {identifier}"
+                elif action.label.strip() == f"Key {identifier}":
+                    button_text = f"Key {identifier}"
+                else:
+                    button_text = f"{identifier}. {self._preview_label(full_label)}"
+            else:
+                button_text = self._preview_label(full_label)
+            button.setText(button_text)
             button.setIcon(self._action_icon(action))
             button.setToolTip(
                 f"{full_label}\n{action.value}" if action.type == "launch" else full_label
             )
             if (
-                self._device_model_identifier in {"HCD-BASE", "HCD-C3-TEST"}
+                active_model in {"HCD-BASE", "HCD-C3-TEST"}
                 and identifier.isdigit()
-                and 1 <= int(identifier) <= 9
+                and 1 <= int(identifier) <= self._current_key_count()
                 and action.long_type != "none"
             ):
                 long_press_icons[identifier] = self._action_icon(action.long_action())
@@ -3118,7 +3132,11 @@ $result | ConvertTo-Json -Compress
             self._short_action_executed.clear()
             self._chord_timer.stop()
             self._device_preview.set_feedback_active(False)
-            self._device_preview.clear_model()
+            self._device_preview.set_model("HCD-BASE", MAX_RGB_LED_COUNT, 0)
+            self._refresh_control_labels()
+            self._reset_keys_button.setText(
+                self._text("reset_visible_controls", count=len(self._control_buttons))
+            )
             self._device_title.setText(self._text("control_deck"))
             self._activity_label.setText(self._text("no_activity"))
         self._connection_dot.setProperty("connected", connected)
@@ -3609,8 +3627,13 @@ $result | ConvertTo-Json -Compress
             self._store.save(self._profile)
             self._store.set_model(profile_model)
             self._reload_profile_list()
+        effective_key_count = (
+            max(MAX_RGB_LED_COUNT, info.key_count)
+            if info.model_identifier == "HCD-BASE"
+            else info.key_count
+        )
         self._device_info_data = info
-        self._key_combinations_editor.set_context(self._profile, info.key_count)
+        self._key_combinations_editor.set_context(self._profile, effective_key_count)
         display_product = (
             "HackMan3D Control Deck Base Slim"
             if info.model_identifier == "HCD-C3-TEST"
@@ -3623,11 +3646,11 @@ $result | ConvertTo-Json -Compress
             self._device.set_led_brightness(brightness["connection"], brightness["feedback"])
         if info.model_identifier in {"HCD-BASE", "HCD-C3-TEST"}:
             self._sync_rgb_to_device()
-        self._profile.ensure_controls(info.key_count, info.potentiometer_count)
+        self._profile.ensure_controls(effective_key_count, info.potentiometer_count)
         self._store.save(self._profile)
         self._device_preview.set_model(
             info.model_identifier,
-            info.key_count,
+            effective_key_count,
             info.potentiometer_count,
         )
         self._device_title.setText(display_product)
@@ -3655,7 +3678,7 @@ $result | ConvertTo-Json -Compress
         self._update_diagnostics()
         if self._diagnostics_dialog is not None:
             self._diagnostics_dialog.set_controls(
-                info.key_count,
+                effective_key_count,
                 info.potentiometer_count,
             )
         QTimer.singleShot(250, self._offer_firmware_update)

@@ -65,8 +65,9 @@ class StatisticsDialog(QDialog):
             self._grid.addWidget(label, 0, column)
 
         counts = self._store.counts(self._profile_name)
+        max_key = max([16, *(int(k) for k in counts if str(k).isdigit())])
         total = 0
-        for key_id in map(str, range(1, 10)):
+        for key_id in map(str, range(1, max_key + 1)):
             values = counts.get(key_id, {"short": 0, "long": 0})
             total += values["short"] + values["long"]
             self._grid.addWidget(QLabel(self._text("key", number=key_id)), int(key_id), 0)

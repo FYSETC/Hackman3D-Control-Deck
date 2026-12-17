@@ -9,7 +9,8 @@ ACTION_TYPES = ("none", "shortcut", "system", "text", "open_url", "launch")
 DEFAULT_RGB_NIGHT_COLOR = "#FF087F"
 DEFAULT_RGB_DAY_COLOR = "#FF087F"
 DEFAULT_RGB_PRESS_COLOR = "#0000FF"
-DEFAULT_RGB_LED_COUNT = 9
+MAX_RGB_LED_COUNT = 16
+DEFAULT_RGB_LED_COUNT = MAX_RGB_LED_COUNT
 
 
 def _normalize_hex_color(value: object, fallback: str) -> str:
@@ -71,7 +72,7 @@ class RgbSettings:
         if isinstance(raw_colors, dict):
             for key, value in raw_colors.items():
                 identifier = str(key)
-                if identifier.isdigit() and 1 <= int(identifier) <= 9:
+                if identifier.isdigit() and 1 <= int(identifier) <= MAX_RGB_LED_COUNT:
                     colors[identifier] = _normalize_hex_color(
                         value, DEFAULT_RGB_PRESS_COLOR
                     )
@@ -86,7 +87,7 @@ class RgbSettings:
                 data.get("day_color", DEFAULT_RGB_DAY_COLOR),
                 DEFAULT_RGB_DAY_COLOR,
             ),
-            led_count=max(1, min(9, led_count)),
+            led_count=max(1, min(MAX_RGB_LED_COUNT, led_count)),
             key_press_colors=colors,
         )
 
@@ -160,7 +161,10 @@ class Action:
 
 
 def default_key_actions() -> dict[str, Action]:
-    return {str(index): Action(label=f"Key {index}") for index in range(1, 10)}
+    return {
+        str(index): Action(label=f"Key {index}")
+        for index in range(1, MAX_RGB_LED_COUNT + 1)
+    }
 
 
 def control_identifiers(key_count: int, potentiometer_count: int = 0) -> tuple[str, ...]:
